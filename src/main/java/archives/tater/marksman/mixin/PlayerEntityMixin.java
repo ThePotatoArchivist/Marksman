@@ -1,10 +1,17 @@
 package archives.tater.marksman.mixin;
 
 import archives.tater.marksman.Marksman;
+
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -14,11 +21,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Player.class)
 public abstract class PlayerEntityMixin extends LivingEntity {
@@ -35,7 +37,7 @@ public abstract class PlayerEntityMixin extends LivingEntity {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/util/RandomSource;nextFloat()F", ordinal = 3)
     )
     private float removeRandomness1(float original, @Local(argsOnly = true) ItemStack stack) {
-        return stack.is(Marksman.COIN_TAG) ? 0 : original;
+        return Marksman.isSingleCoin(stack) ? 0 : original;
     }
 
     @ModifyExpressionValue(
@@ -43,7 +45,7 @@ public abstract class PlayerEntityMixin extends LivingEntity {
             at = @At(value = "CONSTANT", args = "floatValue=0.1", ordinal = 1)
     )
     private float removeRandomness2(float original, @Local(argsOnly = true) ItemStack stack) {
-        return stack.is(Marksman.COIN_TAG) ? 0 : original;
+        return Marksman.isSingleCoin(stack) ? 0 : original;
     }
 
     @WrapOperation(
@@ -51,7 +53,7 @@ public abstract class PlayerEntityMixin extends LivingEntity {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/item/ItemEntity;setDeltaMovement(DDD)V", ordinal = 1)
     )
     private void addOwnVelocity(ItemEntity instance, double vx, double vy, double vz, Operation<Void> original, @Local(argsOnly = true) ItemStack stack) {
-        if (!stack.is(Marksman.COIN_TAG)) {
+        if (!Marksman.isSingleCoin(stack)) {
             original.call(instance, vx, vy, vz);
             return;
         }
@@ -67,7 +69,7 @@ public abstract class PlayerEntityMixin extends LivingEntity {
             at = @At("HEAD")
     )
     private void playSound(ItemStack stack, boolean throwRandomly, boolean retainOwnership, CallbackInfoReturnable<ItemEntity> cir) {
-        if (!level().isClientSide && !throwRandomly && stack.is(Marksman.COIN_TAG))
+        if (!level().isClientSide && !throwRandomly && Marksman.isSingleCoin(stack))
             level().playSound(null, getX(), getY(), getZ(), SoundEvents.ARROW_HIT_PLAYER, getSoundSource(), 0.2f, 1.2f + 0.2f * random.nextFloat());
     }
 }

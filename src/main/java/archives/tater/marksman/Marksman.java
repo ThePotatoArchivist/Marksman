@@ -26,6 +26,7 @@ import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -111,6 +112,10 @@ public class Marksman implements ModInitializer {
 		projectile.setPos(projectile.position().subtract(projectile.getDeltaMovement()));
 		projectile.playSound(SoundEvents.ARROW_HIT_PLAYER, 0.8f, 0.8f + 0.2f * random.nextFloat());
 	};
+
+	public static boolean isSingleCoin(ItemStack stack) {
+		return stack.is(COIN_TAG) && stack.getCount() == 1;
+	}
 
 	public static @Nullable Entity getTarget(Level world, Entity owner, Entity hitEntity, RandomSource random) {
 		var ricoshottables = world.getEntities(hitEntity, AABB.ofSize(hitEntity.position(), 16, 16, 16), Ricoshottable::canBeRicoshotted);

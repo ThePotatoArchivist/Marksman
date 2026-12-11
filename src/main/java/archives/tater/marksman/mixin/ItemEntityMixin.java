@@ -61,9 +61,17 @@ public abstract class ItemEntityMixin extends Entity implements Ricoshottable {
 		return original || marksman$canBeRicoshotted(false);
 	}
 
+	@ModifyReturnValue(
+			method = "isMergable",
+			at = @At("RETURN")
+	)
+	private boolean preventMerge(boolean original) {
+		return original && !marksman$canBeRicoshotted(false);
+	}
+
 	@Override
 	public boolean marksman$canBeRicoshotted(boolean requireAge) {
-		return !hasAttached(Marksman.RICOSHOTTED) && (!requireAge || getAge() > 6) && !onGround() && getItem().is(Marksman.COIN_TAG);
+		return !hasAttached(Marksman.RICOSHOTTED) && (!requireAge || getAge() > 6) && !onGround() && Marksman.isSingleCoin(getItem());
 	}
 
 	@Override
