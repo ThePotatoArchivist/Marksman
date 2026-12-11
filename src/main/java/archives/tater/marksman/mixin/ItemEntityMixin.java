@@ -41,7 +41,8 @@ public abstract class ItemEntityMixin extends Entity implements Ricoshottable {
 	@Inject(
 			method = "hurt",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/item/ItemEntity;markHurt()V"),
-			cancellable = true)
+			cancellable = true
+	)
 	private void handleCoinPunch(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
 		if (!source.isDirect() || !marksman$canBeRicoshotted(false)) return;
 		var attacker = source.getEntity();

@@ -2,6 +2,8 @@ package archives.tater.marksman.mixin;
 
 import archives.tater.marksman.Marksman;
 
+import com.llamalad7.mixinextras.expression.Definition;
+import com.llamalad7.mixinextras.expression.Expression;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -23,34 +25,38 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 @Mixin(Player.class)
-public abstract class PlayerEntityMixin extends LivingEntity {
+public abstract class PlayerMixin extends LivingEntity {
     @Shadow public abstract void playSound(SoundEvent sound, float volume, float pitch);
 
     @Shadow public abstract SoundSource getSoundSource();
 
-    protected PlayerEntityMixin(EntityType<? extends LivingEntity> entityType, Level world) {
+    protected PlayerMixin(EntityType<? extends LivingEntity> entityType, Level world) {
         super(entityType, world);
     }
 
+    @Definition(id = "nextFloat", method = "Lnet/minecraft/util/RandomSource;nextFloat()F")
+    @Expression("? = 0.02 * @(?.nextFloat())")
     @ModifyExpressionValue(
             method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/util/RandomSource;nextFloat()F", ordinal = 3)
+            at = @At("MIXINEXTRAS:EXPRESSION")
     )
-    private float removeRandomness1(float original, @Local(argsOnly = true) ItemStack stack) {
+    private float removeRandomness1(float original, ItemStack stack) {
         return Marksman.isSingleCoin(stack) ? 0 : original;
     }
 
+    @Definition(id = "nextFloat", method = "Lnet/minecraft/util/RandomSource;nextFloat()F")
+    @Expression("?.nextFloat() - ?.nextFloat()")
     @ModifyExpressionValue(
             method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
-            at = @At(value = "CONSTANT", args = "floatValue=0.1", ordinal = 1)
+            at = @At("MIXINEXTRAS:EXPRESSION")
     )
-    private float removeRandomness2(float original, @Local(argsOnly = true) ItemStack stack) {
+    private float removeRandomness2(float original, ItemStack stack) {
         return Marksman.isSingleCoin(stack) ? 0 : original;
     }
 
     @WrapOperation(
             method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/item/ItemEntity;setDeltaMovement(DDD)V", ordinal = 1)
+            at = @At(value = "INVOKE:LAST", target = "Lnet/minecraft/world/entity/item/ItemEntity;setDeltaMovement(DDD)V")
     )
     private void addOwnVelocity(ItemEntity instance, double vx, double vy, double vz, Operation<Void> original, @Local(argsOnly = true) ItemStack stack) {
         if (!Marksman.isSingleCoin(stack)) {

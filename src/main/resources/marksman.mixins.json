@@ -5,8 +5,8 @@
   "mixins": [
     "EntityMixin",
     "ItemEntityMixin",
-    "PlayerEntityMixin",
-    "ServerPlayNetworkHandlerAnonymousMixin"
+    "PlayerMixin",
+    "ServerGamePacketListener1Mixin"
   ],
   "injectors": {
     "defaultRequire": 1

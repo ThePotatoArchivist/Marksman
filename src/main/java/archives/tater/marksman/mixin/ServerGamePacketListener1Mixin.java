@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import net.minecraft.world.entity.item.ItemEntity;
 
 @Mixin(targets = "net.minecraft.server.network.ServerGamePacketListenerImpl$1")
-public class ServerPlayNetworkHandlerAnonymousMixin {
+public class ServerGamePacketListener1Mixin {
     @Definition(id = "ItemEntity", type = ItemEntity.class)
     @Expression("? instanceof ItemEntity")
     @ModifyExpressionValue(
