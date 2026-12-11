@@ -2,8 +2,6 @@ package archives.tater.marksman.mixin;
 
 import archives.tater.marksman.Marksman;
 
-import com.llamalad7.mixinextras.expression.Definition;
-import com.llamalad7.mixinextras.expression.Expression;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -34,24 +32,12 @@ public abstract class PlayerMixin extends LivingEntity {
         super(entityType, world);
     }
 
-    @Definition(id = "nextFloat", method = "Lnet/minecraft/util/RandomSource;nextFloat()F")
-    @Expression("? = 0.02 * @(?.nextFloat())")
     @ModifyExpressionValue(
             method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
-            at = @At("MIXINEXTRAS:EXPRESSION")
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/util/RandomSource;nextFloat()F")
     )
-    private float removeRandomness1(float original, ItemStack stack) {
-        return Marksman.isSingleCoin(stack) ? 0 : original;
-    }
-
-    @Definition(id = "nextFloat", method = "Lnet/minecraft/util/RandomSource;nextFloat()F")
-    @Expression("?.nextFloat() - ?.nextFloat()")
-    @ModifyExpressionValue(
-            method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
-            at = @At("MIXINEXTRAS:EXPRESSION")
-    )
-    private float removeRandomness2(float original, ItemStack stack) {
-        return Marksman.isSingleCoin(stack) ? 0 : original;
+    private float removeRandomness1(float original, ItemStack stack, boolean dropAround) {
+        return !dropAround && Marksman.isSingleCoin(stack) ? 0 : original;
     }
 
     @WrapOperation(
