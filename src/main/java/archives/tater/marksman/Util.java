@@ -1,12 +1,12 @@
 package archives.tater.marksman;
 
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Function;
 import java.util.function.Predicate;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 public class Util {
     public static <T, U extends Comparable<U>> @Nullable T minBy(Iterable<T> items, Function<T, U> transform) {
@@ -22,8 +22,8 @@ public class Util {
         return lowestItem;
     }
 
-    static Vec3d getTargetPos(Entity entity, double heightScale) {
-        return new Vec3d(entity.getX(), entity.getBodyY(heightScale), entity.getZ());
+    static Vec3 getTargetPos(Entity entity, double heightScale) {
+        return new Vec3(entity.getX(), entity.getY(heightScale), entity.getZ());
     }
 
     public static <T> @NotNull Predicate<T> and(@Nullable Predicate<T> a, @Nullable Predicate<T> b) {

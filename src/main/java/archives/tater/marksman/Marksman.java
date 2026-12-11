@@ -8,28 +8,29 @@ import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
 
-import net.minecraft.entity.*;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.mob.Monster;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.ExplosiveProjectileEntity;
-import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.item.Item;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.util.Unit;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileDeflection;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -47,7 +48,7 @@ public class Marksman implements ModInitializer {
 	public static final String MOD_ID = "marksman";
 
 	public static Identifier id(String path) {
-		return Identifier.of(MOD_ID, path);
+		return Identifier.fromNamespaceAndPath(MOD_ID, path);
 	}
 
 	// This logger is used to write text to the console and the log file.
@@ -58,20 +59,20 @@ public class Marksman implements ModInitializer {
 	public static final AttachmentType<Unit> RICOSHOTTED = AttachmentRegistry.create(id("ricoshotted"), builder -> builder
 			.initializer(() -> Unit.INSTANCE)
 			.persistent(Unit.CODEC)
-			.syncWith(PacketCodec.unit(Unit.INSTANCE), AttachmentSyncPredicate.all())
+			.syncWith(StreamCodec.unit(Unit.INSTANCE), AttachmentSyncPredicate.all())
 	);
 
 	public static final EntityType<CoinProjectileEntity> COIN_PROJECTILE = Registry.register(
-			Registries.ENTITY_TYPE,
+			BuiltInRegistries.ENTITY_TYPE,
 			id("coin"),
-			EntityType.Builder.<CoinProjectileEntity>create(CoinProjectileEntity::new, SpawnGroup.MISC)
-					.dimensions(0.25f, 0.25f)
-					.maxTrackingRange(4)
-					.trackingTickInterval(10)
+			EntityType.Builder.<CoinProjectileEntity>of(CoinProjectileEntity::new, MobCategory.MISC)
+					.sized(0.25f, 0.25f)
+					.clientTrackingRange(4)
+					.updateInterval(10)
 					.build()
 	);
 
-	public static final TagKey<Item> COIN_TAG = TagKey.of(RegistryKeys.ITEM, Identifier.of(MOD_ID, "coin"));
+	public static final TagKey<Item> COIN_TAG = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MOD_ID, "coin"));
 
 	public static final float COIN_VEL_MULT = 2;
 	public static final float COIN_VERT_VEL_ADD = 0.2f;
@@ -81,63 +82,63 @@ public class Marksman implements ModInitializer {
 		if (hitEntity instanceof Ricoshottable ricoshottable)
 			ricoshottable.marksman$setRicoshotted();
 		
-		var owner = projectile.getOwner() instanceof PlayerEntity player
+		var owner = projectile.getOwner() instanceof Player player
 				? player
 				: hitEntity instanceof ItemEntity itemEntity && itemEntity.getOwner() != null
 						? itemEntity.getOwner()
 						: projectile.getOwner();
-		var target = owner != null && hitEntity != null ? getTarget(projectile.getWorld(), owner, hitEntity, random) : null;
+		var target = owner != null && hitEntity != null ? getTarget(projectile.level(), owner, hitEntity, random) : null;
 
 		if (hitEntity != null) {
-			projectile.setPosition(hitEntity.getPos());
-			hitEntity.setVelocity(projectile.getVelocity().normalize().multiply(0.2));
-			hitEntity.velocityDirty = true;
+			projectile.setPos(hitEntity.position());
+			hitEntity.setDeltaMovement(projectile.getDeltaMovement().normalize().scale(0.2));
+			hitEntity.hasImpulse = true;
 		}
-        var targetVelocity = target == null ? Vec3d.ZERO : target.getMovement();
+        var targetVelocity = target == null ? Vec3.ZERO : target.getKnownMovement();
 		var targetDelta = target == null
-				? new Vec3d(2 * random.nextDouble() - 1, 2 * random.nextDouble() - 1, 2 * random.nextDouble() - 1)
-				: getTargetPos(target, 1 / 3.0).subtract(projectile.getPos());
-		var power = (float) projectile.getVelocity().length() + 0.5f;
-		var approxTime = MathHelper.ceil(targetDelta.length() / power);
-		var fallen = target == null || target.isOnGround() ? 0 : 0.5 * -target.getFinalGravity() * approxTime * approxTime;
-		var aimDelta = targetDelta.add(targetVelocity.multiply(approxTime)).add(0, fallen, 0);
+				? new Vec3(2 * random.nextDouble() - 1, 2 * random.nextDouble() - 1, 2 * random.nextDouble() - 1)
+				: getTargetPos(target, 1 / 3.0).subtract(projectile.position());
+		var power = (float) projectile.getDeltaMovement().length() + 0.5f;
+		var approxTime = Mth.ceil(targetDelta.length() / power);
+		var fallen = target == null || target.onGround() ? 0 : 0.5 * -target.getGravity() * approxTime * approxTime;
+		var aimDelta = targetDelta.add(targetVelocity.scale(approxTime)).add(0, fallen, 0);
 		var horizontalDistance = aimDelta.multiply(1, 0, 1).length();
 
-		if (projectile instanceof PersistentProjectileEntity persistentProjectile)
-			persistentProjectile.setDamage(persistentProjectile.getDamage() + 1f);
+		if (projectile instanceof AbstractArrow persistentProjectile)
+			persistentProjectile.setBaseDamage(persistentProjectile.getBaseDamage() + 1f);
 		projectile.setOwner(owner);
-		projectile.setVelocity(aimDelta.x, aimDelta.y + (projectile.hasNoGravity() || projectile instanceof ExplosiveProjectileEntity ? 0 : horizontalDistance * 0.2F * 1.6f / power), targetDelta.z, power, 0);
-		projectile.setPosition(projectile.getPos().subtract(projectile.getVelocity()));
-		projectile.playSound(SoundEvents.ENTITY_ARROW_HIT_PLAYER, 0.8f, 0.8f + 0.2f * random.nextFloat());
+		projectile.shoot(aimDelta.x, aimDelta.y + (projectile.isNoGravity() || projectile instanceof AbstractHurtingProjectile ? 0 : horizontalDistance * 0.2F * 1.6f / power), targetDelta.z, power, 0);
+		projectile.setPos(projectile.position().subtract(projectile.getDeltaMovement()));
+		projectile.playSound(SoundEvents.ARROW_HIT_PLAYER, 0.8f, 0.8f + 0.2f * random.nextFloat());
 	};
 
-	public static @Nullable Entity getTarget(World world, Entity owner, Entity hitEntity, Random random) {
-		var ricoshottables = world.getOtherEntities(hitEntity, Box.of(hitEntity.getPos(), 16, 16, 16), Ricoshottable::canBeRicoshotted);
+	public static @Nullable Entity getTarget(Level world, Entity owner, Entity hitEntity, RandomSource random) {
+		var ricoshottables = world.getEntities(hitEntity, AABB.ofSize(hitEntity.position(), 16, 16, 16), Ricoshottable::canBeRicoshotted);
 		if (!ricoshottables.isEmpty())
-			return minBy(ricoshottables, entity -> entity.squaredDistanceTo(hitEntity));
+			return minBy(ricoshottables, entity -> entity.distanceToSqr(hitEntity));
 		if (!(owner instanceof LivingEntity livingEntity)) return null;
-		if (livingEntity instanceof MobEntity mobEntity && isValidTarget(owner, hitEntity, mobEntity.getTarget()))
+		if (livingEntity instanceof Mob mobEntity && isValidTarget(owner, hitEntity, mobEntity.getTarget()))
 			return mobEntity.getTarget();
-		if (isValidTarget(owner, hitEntity, livingEntity.getAttacking())) return livingEntity.getAttacking();
+		if (isValidTarget(owner, hitEntity, livingEntity.getLastHurtMob())) return livingEntity.getLastHurtMob();
 		if (isValidTarget(owner, hitEntity, livingEntity.getLastAttacker())) return livingEntity.getLastAttacker();
-		var targets = world.getOtherEntities(hitEntity, Box.of(hitEntity.getPos(), 64, 16, 64), Util.and(getTargetPredicate(owner), entity1 -> isValidTarget(owner, hitEntity, entity1)));
+		var targets = world.getEntities(hitEntity, AABB.ofSize(hitEntity.position(), 64, 16, 64), Util.and(getTargetPredicate(owner), entity1 -> isValidTarget(owner, hitEntity, entity1)));
 		if (!targets.isEmpty())
-			return minBy(targets, entity -> entity.squaredDistanceTo(hitEntity));
+			return minBy(targets, entity -> entity.distanceToSqr(hitEntity));
 		return null;
 	}
 
 	private static boolean isValidTarget(Entity owner, Entity source, @Nullable Entity target) {
 		if (target == null || target == owner || !target.isAlive()) return false;
 		var targetPos = getTargetPos(target, 0.75);
-        return targetPos.isWithinRangeOf(source.getPos(), 64, 16)
-				&& source.getWorld().raycast(new RaycastContext(source.getPos(), targetPos, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, source)).getType() != HitResult.Type.BLOCK;
+        return targetPos.closerThan(source.position(), 64, 16)
+				&& source.level().clip(new ClipContext(source.position(), targetPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, source)).getType() != HitResult.Type.BLOCK;
     }
 
 	private static @Nullable Predicate<Entity> getTargetPredicate(Entity entity) {
-		return entity instanceof MobEntity mobEntity
-				? entity1 -> entity1 instanceof LivingEntity livingEntity && mobEntity.canTarget(livingEntity)
-				: entity instanceof PlayerEntity
-					? entity1 -> entity1 instanceof Monster || entity1 instanceof PlayerEntity || entity1 instanceof MobEntity mobEntity && mobEntity.getTarget() == entity || entity1 instanceof LivingEntity livingEntity && livingEntity.getAttacking() == entity
+		return entity instanceof Mob mobEntity
+				? entity1 -> entity1 instanceof LivingEntity livingEntity && mobEntity.canAttack(livingEntity)
+				: entity instanceof Player
+					? entity1 -> entity1 instanceof Enemy || entity1 instanceof Player || entity1 instanceof Mob mobEntity && mobEntity.getTarget() == entity || entity1 instanceof LivingEntity livingEntity && livingEntity.getLastHurtMob() == entity
 					: null;
 	}
 

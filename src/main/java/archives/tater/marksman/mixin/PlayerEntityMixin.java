@@ -5,69 +5,69 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.world.World;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(PlayerEntity.class)
+@Mixin(Player.class)
 public abstract class PlayerEntityMixin extends LivingEntity {
     @Shadow public abstract void playSound(SoundEvent sound, float volume, float pitch);
 
-    @Shadow public abstract SoundCategory getSoundCategory();
+    @Shadow public abstract SoundSource getSoundSource();
 
-    protected PlayerEntityMixin(EntityType<? extends LivingEntity> entityType, World world) {
+    protected PlayerEntityMixin(EntityType<? extends LivingEntity> entityType, Level world) {
         super(entityType, world);
     }
 
     @ModifyExpressionValue(
-            method = "dropItem(Lnet/minecraft/item/ItemStack;ZZ)Lnet/minecraft/entity/ItemEntity;",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/util/math/random/Random;nextFloat()F", ordinal = 3)
+            method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/util/RandomSource;nextFloat()F", ordinal = 3)
     )
     private float removeRandomness1(float original, @Local(argsOnly = true) ItemStack stack) {
-        return stack.isIn(Marksman.COIN_TAG) ? 0 : original;
+        return stack.is(Marksman.COIN_TAG) ? 0 : original;
     }
 
     @ModifyExpressionValue(
-            method = "dropItem(Lnet/minecraft/item/ItemStack;ZZ)Lnet/minecraft/entity/ItemEntity;",
+            method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
             at = @At(value = "CONSTANT", args = "floatValue=0.1", ordinal = 1)
     )
     private float removeRandomness2(float original, @Local(argsOnly = true) ItemStack stack) {
-        return stack.isIn(Marksman.COIN_TAG) ? 0 : original;
+        return stack.is(Marksman.COIN_TAG) ? 0 : original;
     }
 
     @WrapOperation(
-            method = "dropItem(Lnet/minecraft/item/ItemStack;ZZ)Lnet/minecraft/entity/ItemEntity;",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/ItemEntity;setVelocity(DDD)V", ordinal = 1)
+            method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/item/ItemEntity;setDeltaMovement(DDD)V", ordinal = 1)
     )
     private void addOwnVelocity(ItemEntity instance, double vx, double vy, double vz, Operation<Void> original, @Local(argsOnly = true) ItemStack stack) {
-        if (!stack.isIn(Marksman.COIN_TAG)) {
+        if (!stack.is(Marksman.COIN_TAG)) {
             original.call(instance, vx, vy, vz);
             return;
         }
-        var movement = getMovement();
+        var movement = getKnownMovement();
         original.call(instance,
                 movement.x + Marksman.COIN_VEL_MULT * vx,
-                (isOnGround() ? Marksman.OWN_VERT_VEL_MULT * movement.y : 0) + Marksman.COIN_VEL_MULT * vy + Marksman.COIN_VERT_VEL_ADD,
+                (onGround() ? Marksman.OWN_VERT_VEL_MULT * movement.y : 0) + Marksman.COIN_VEL_MULT * vy + Marksman.COIN_VERT_VEL_ADD,
                 movement.z + Marksman.COIN_VEL_MULT * vz);
     }
 
     @Inject(
-            method = "dropItem(Lnet/minecraft/item/ItemStack;ZZ)Lnet/minecraft/entity/ItemEntity;",
+            method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
             at = @At("HEAD")
     )
     private void playSound(ItemStack stack, boolean throwRandomly, boolean retainOwnership, CallbackInfoReturnable<ItemEntity> cir) {
-        if (!getWorld().isClient && !throwRandomly && stack.isIn(Marksman.COIN_TAG))
-            getWorld().playSound(null, getX(), getY(), getZ(), SoundEvents.ENTITY_ARROW_HIT_PLAYER, getSoundCategory(), 0.2f, 1.2f + 0.2f * random.nextFloat());
+        if (!level().isClientSide && !throwRandomly && stack.is(Marksman.COIN_TAG))
+            level().playSound(null, getX(), getY(), getZ(), SoundEvents.ARROW_HIT_PLAYER, getSoundSource(), 0.2f, 1.2f + 0.2f * random.nextFloat());
     }
 }

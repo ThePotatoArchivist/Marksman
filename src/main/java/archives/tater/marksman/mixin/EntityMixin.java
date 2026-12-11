@@ -2,7 +2,7 @@ package archives.tater.marksman.mixin;
 
 import archives.tater.marksman.Ricoshottable;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 public class EntityMixin {
     @SuppressWarnings("ConstantValue")
     @ModifyReturnValue(
-            method = "canHit",
+            method = "isPickable",
             at = @At("RETURN")
     )
     private boolean checkCoinItem(boolean original) {
@@ -18,7 +18,7 @@ public class EntityMixin {
     }
 
     @ModifyReturnValue(
-            method = "getTargetingMargin",
+            method = "getPickRadius",
             at = @At("RETURN")
     )
     private float increaseTargetMargin(float original) {

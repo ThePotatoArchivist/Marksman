@@ -1,6 +1,6 @@
 package archives.tater.marksman;
 
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 
 public interface Ricoshottable {
     boolean marksman$canBeRicoshotted(boolean requireAge);
